@@ -1,6 +1,8 @@
 # Local OTLP ingestion
 
-The VIBES OTLP receiver stores metrics, traces, and logs in SQLite. The OpenTelemetry Collector receives traffic on OTLP/gRPC or OTLP/HTTP and forwards binary OTLP over HTTP to the receiver. VIBES acknowledges batches after SQLite commits them. The database preserves the decoded protobuf bytes, including resource attributes, units, and original event timestamps. Exact retries are deduplicated by signal and content digest.
+The VIBES OTLP receiver stores metrics, traces, and logs in SQLite and publishes each accepted batch to the connector in `internal/otelconn`. Other parts of the project subscribe to that connector. The ways to connect are documented in [OTEL-CONNECTOR.md](OTEL-CONNECTOR.md).
+
+The OpenTelemetry Collector receives traffic on OTLP/gRPC or OTLP/HTTP and forwards binary OTLP over HTTP to the receiver. VIBES acknowledges batches after SQLite commits them. The database preserves the decoded protobuf bytes, including resource attributes, units, and original event timestamps. Exact retries are deduplicated by signal and content digest. In-process consumers still see a retry, and they use the digest to ignore one they already applied.
 
 ## Run locally
 
@@ -19,4 +21,12 @@ Run this query against the SQLite file using your SQLite client:
     SELECT signal, count(*) AS batches, sum(length(payload)) AS bytes
     FROM otlp_batches GROUP BY signal;
 
-Each signal maps to its OTLP export request type. The current Inspector still reads its normalized fixture. The remaining UI step is to decode stored metric batches, map the ThousandEyes test and source agent to a zone, and return measurements to Inspector through the service-health API.
+Each signal maps to its OTLP export request type. The current Inspector still reads its normalized fixture.
+
+## Rows for the NOC Room sensors panel
+
+`SensorsFromMetrics` reads `network.latency`, `network.loss`, and `network.jitter` from a metrics export. Latency is converted from seconds to milliseconds. Loss stays a percentage. Jitter stays milliseconds. A missing or explicitly unrecorded value stays null, not zero. Points for the same agent and test keep the newest timestamp.
+
+The venue room comes only from a caller-supplied map of source agent id, then agent name. An unmapped agent has an empty room. The rows are ordered worst first: down, then poor, then fair, then good. Thresholds match the NOC page: loss above 1% and 5%, latency above 150 ms and 300 ms, jitter above 30 ms and 60 ms.
+
+This does not write those rows into the live IAUS API. The panel appears only when that API's `sensors` list is non-empty.
