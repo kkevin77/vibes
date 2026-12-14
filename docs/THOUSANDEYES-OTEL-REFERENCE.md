@@ -16,11 +16,37 @@ uses the record). The record shape itself is `CloudTestRecord` in
 
 ## Status
 
-The keys below are confirmed against the ThousandEyes for OpenTelemetry API
-specification v7.0.118 (the `v2` metric and attribute enumerations) and the public
-data-model-v2 docs, and the example values come from a live tenant pull of two
-cloud tests on 2026-12-14. The local mapper and snapshot delivery passed synthetic end-to-end testing.
-Live stream configuration and acceptance are pending #50.
+The mapping uses the ThousandEyes OpenAPI v7.0.118 schema and the public v2
+data-model reference. The Go mapper and frontend delivery are implemented
+and passed the local synthetic pipeline. The frontend recolor check also
+passed with real tenant data served through `/api/cloud-tests`.
+
+Issue #50 remains open for the two real v2 exports through the TLS Collector
+to SQLite, correlation of a real metrics/trace pair through the mapper, and
+a directed shot from a real VIBES connection. PR #51 stays on hold until
+those checks pass. The [live checklist](#live-acceptance-checklist) records
+the individual gates.
+
+## Branch and authorship handoff
+
+The integration branch is `rob-dam/vibes:feat/thousandeyes-inspector`.
+The original fork follow-up landed there as `697555a` (mapper and delivery),
+`1c4b8db` (orbit and connection mesh), and `49c85ed` (verification docs),
+all authored by `kkevin77`. Commit `1749041`, authored under the
+`rob-dam` account, adds the recorded live recolor evidence.
+
+For new commits, use the identity of the account shipping the change.
+Both accounts belong to the same contributor.
+
+| Account shipping the change | Git author name and email |
+| --- | --- |
+| `kkevin77` | `kkevin77 <42088935+kkevin77@users.noreply.github.com>` |
+| `rob-dam` | `Roberto <59626665+rob-dam@users.noreply.github.com>` |
+
+Use repository- or worktree-scoped Git author settings and verify the
+actual author before pushing. Preserve the author of commits that are
+already published and omit co-author trailers. Use public references in
+repository docs, and keep credentials and raw tenant captures outside Git.
 
 ## Attribute catalog (confirmed, data model v2)
 
@@ -132,8 +158,7 @@ For the initial capture, the mapper retains up to 30 minutes of received
 batches, capped at 20,000 decoded records between batches. It matches a trace
 within two minutes of the latest metric for that test and agent. Check this
 window against the actual test interval and the first matched exports. The
-raw OTLP SQLite store remains available for capture inspection. The live
-acceptance check still requires a real connection and a live recolor.
+raw OTLP SQLite store remains available for capture inspection. The remaining live checks require Collector-to-SQLite delivery and a real connection.
 
 ## Verification and handoff
 
@@ -165,7 +190,7 @@ Node 24).
   additional shots. **Verified 2026-12-14** with live tenant data (see below).
 - [ ] In `/#galaxies`, observe a real connection and verify one shot follows
   its source-to-destination stroke. Requires the backend traffic feed, so it
-  runs on a Go host.
+  runs on a host with the VIBES backend and a real traffic source.
 
 ## Recorded evidence (2026-12-14, live recolor)
 
@@ -181,8 +206,10 @@ Source tests and the values pulled from the tenant this hour:
 | Google Cloud (AS 15169) | `8089164` google.com | Sky UK 5607 → Google 15169 | 7 ms (blue) | 7 ms (unchanged) |
 | Azure (AS 8075) | `8089179` azure.com | Microsoft 8075 | 9 ms (blue) | **262 ms (orange-red)** |
 
-The 262 ms is a real last-hop RTT measured on the Alibaba-London agent for the
-azure.com test, not a synthetic value. On the update only the Azure galaxy
+The 262 ms is a last-hop RTT measured on the Alibaba-London agent for the
+azure.com test. That value was served to the frontend to verify recoloring.
+The separate wire test will verify the v2 `network.latency` metric reaches
+that same frontend path through the Collector and the Go mapper. On the update only the Azure galaxy
 recolored; Google was unchanged; the status bar showed `PACKETS: 0`,
 `CONNECTIONS: 0`, so no projectile fired. Only the two ThousandEyes-tested
 networks appeared as galaxies, with **Show observed WAN** off (gating held).

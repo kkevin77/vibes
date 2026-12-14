@@ -26,7 +26,9 @@ One stream carries one signal: `metric`, `trace`, or `log`. `trace` and `log` re
 
 The local mapper and delivery to Galaxies are implemented. The synthetic
 pipeline test covers ingestion, correlation, recoloring, and a separate VIBES
-connection. The remaining work is live stream setup and validation. See
+connection. Real tenant data also verified the recolor path through the
+frontend API. Live Collector delivery, batch correlation, and the real VIBES
+connection remain open. See
 [local delivery](THOUSANDEYES-OTEL-REFERENCE.md#local-delivery-for-50) and the
 [live acceptance checklist](THOUSANDEYES-OTEL-REFERENCE.md#live-acceptance-checklist).
 
